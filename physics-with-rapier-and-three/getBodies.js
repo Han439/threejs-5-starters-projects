@@ -59,60 +59,47 @@ function getGeometry(size) {
 }
     
 function getBody(RAPIER, world) {
-  const size = 0.5; // 0.1 + Math.random() * 0.25;
-  const range = 12;
+  const size = 0.5;
+  const range = 2;
   const density = size * 1.0;
-  let x = Math.random() * range - range * 0.5;
-  let y = Math.random() * range - range * 0.5 + 3;
-  let z = Math.random() * range - range * 0.5;
-  
-  let color = colorPallete[Math.floor(Math.random() * colorPallete.length)];
-  const geometry = getGeometry(size);
-  const prob = Math.random();
-  const options = prob < 0.33 ? {
-    color,
-    // flatShading: true,
-    metalness: 1,
-    roughness: 0.1,
-  } : prob < 0.66 ? {
-    roughness: 0.1,
-    transmission: 1.0,
-    transparent: true,
-    thickness: 3.0,
-  } : {
-    color,
-    emissive: color,
-    emissiveIntensity: 0.5,
-    // wireframe: true,
-    // flatShading: true,
-    metalness: 0.0,
-    roughness: 0.5,
-  };
-  const material = new THREE.MeshPhysicalMaterial(options);
-  const mesh = new THREE.Mesh(geometry, material);
+  const x = Math.random() * range - range * 0.5;
+  const y = Math.random() * range - range * 0.5 + 0;
+  const z = Math.random() * range - range * 0.5;
 
-  // physics
-  let rigidBodyDesc = RAPIER.RigidBodyDesc.dynamic()
-    .setTranslation(x, y, z)
-    // .setLinearDamping(1)
-    // .setAngularDamping(1);
+  // Adding the physics effects
+  let rigidBodyDesc = RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z);
   let rigid = world.createRigidBody(rigidBodyDesc);
-  let points = geometry.attributes.position.array;
-  let colliderDesc = RAPIER.ColliderDesc.convexHull(points).setDensity(density);
+  let colliderDesc = RAPIER.ColliderDesc.ball(size).setDensity(density);
   world.createCollider(colliderDesc, rigid);
+
+  const geometry = new THREE.IcosahedronGeometry(size, 1);
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    flatShading: true,
+    // wireframe: true,
+  });
+
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+
+  const wireMat = new THREE.MeshBasicMaterial({
+    color: 0x999999,
+    wireframe: true,
+  });
+  const wireMesh = new THREE.Mesh(geometry, wireMat);
+  wireMesh.scale.setScalar(1.001);
+  mesh.add(wireMesh);
 
   function update() {
     rigid.resetForces(true);
-    let { x, y, z } = rigid.translation();
+    let {x, y, z} = rigid.translation();
     let pos = new THREE.Vector3(x, y, z);
     let dir = pos.clone().sub(sceneMiddle).normalize();
-    let q = rigid.rotation();
-    let rote = new THREE.Quaternion(q.x, q.y, q.z, q.w);
-    mesh.rotation.setFromQuaternion(rote);
     rigid.addForce(dir.multiplyScalar(-0.5), true);
     mesh.position.set(x, y, z);
   }
-  return { mesh, rigid, update };
+
+  return { mesh, update };
 }
 
 function getMouseBall(RAPIER, world) {
@@ -122,17 +109,22 @@ function getMouseBall(RAPIER, world) {
     color: 0xffffff,
     emissive: 0xffffff,
   });
+  const mouseLight = new THREE.PointLight(0xffffff, 2);
   const mouseMesh = new THREE.Mesh(geometry, material);
-  // RIGID BODY
-  let bodyDesc = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0, 0)
+  mouseMesh.add(mouseLight);
+
+  // Adding the physics effects for the mouse ball
+  let bodyDesc = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0, 0);
   let mouseRigid = world.createRigidBody(bodyDesc);
   let dynamicCollider = RAPIER.ColliderDesc.ball(mouseSize * 3.0);
   world.createCollider(dynamicCollider, mouseRigid);
+
   function update(mousePos) {
-    mouseRigid.setTranslation({ x: mousePos.x, y: mousePos.y, z: mousePos.z });
-    let { x, y, z } = mouseRigid.translation();
+    mouseRigid.setTranslation({ x: mousePos.x * 5, y: mousePos.y * 5, z: mousePos.z });
+    let {x, y, z} = mouseRigid.translation();
     mouseMesh.position.set(x, y, z);
   }
+
   return { mesh: mouseMesh, update };
 }
 
